@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Track income, expenses, savings and monthly financial habits.">
+  <title>AI Finance Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<div class="app-shell">
+  <aside class="sidebar">
+    <a class="brand" href="/"><span class="brand-mark">↗</span><span>penny<span class="brand-light">wise</span></span></a>
+    <div class="side-label">WORKSPACE</div>
+    <a class="nav-item active" href="#overview"><span>◫</span> Overview</a>
+    <a class="nav-item" href="#transactions"><span>⇄</span> Transactions</a>
+    <a class="nav-item" href="#insights"><span>⌁</span> Insights</a>
+    <div class="sidebar-bottom"><div class="mini-avatar">SW</div><div><strong>My Finance Space</strong><small>Personal dashboard</small></div></div>
+  </aside>
+  <main class="main-content">
+    <header class="topbar"><div><div class="eyebrow">PERSONAL FINANCE / OVERVIEW</div><h1>Your money, <span>in focus.</span></h1></div>
+      <form class="month-picker" method="get"><label for="month">MONTH</label><input id="month" name="month" type="month" value="{{ month }}"><button aria-label="Apply month">↗</button></form>
+    </header>
+    {% with messages = get_flashed_messages(with_categories=true) %}{% if messages %}<div class="flash-wrap">{% for category, message in messages %}<div class="flash {{ category }}">{{ message }}</div>{% endfor %}</div>{% endif %}{% endwith %}
+    <section id="overview" class="stats-grid">
+      <article class="stat-card"><div class="stat-top"><span>MONTHLY INCOME</span><span class="stat-icon green">↗</span></div><div class="stat-value">₹{{ '{:,.0f}'.format(income) }}</div><div class="stat-foot">Money coming in</div></article>
+      <article class="stat-card"><div class="stat-top"><span>TOTAL EXPENSES</span><span class="stat-icon orange">↘</span></div><div class="stat-value">₹{{ '{:,.0f}'.format(expenses) }}</div><div class="stat-foot">Money going out</div></article>
+      <article class="stat-card featured"><div class="stat-top"><span>ESTIMATED SAVINGS</span><span class="stat-icon">✳</span></div><div class="stat-value">₹{{ '{:,.0f}'.format(balance) }}</div><div class="stat-foot">{{ 'Positive balance' if balance >= 0 else 'Spending exceeds income' }}</div></article>
+      <article class="stat-card"><div class="stat-top"><span>SAVINGS RATE</span><span class="stat-icon purple">％</span></div><div class="stat-value">{{ '%.1f'|format(savings_rate) }}<small>%</small></div><div class="stat-foot">Of monthly income</div></article>
+    </section>
+    <section class="content-grid" id="insights">
+      <article class="panel chart-panel"><div class="panel-heading"><div><div class="eyebrow">CASH FLOW</div><h2>Income vs expenses</h2></div><span class="period-pill">LAST 6 MONTHS</span></div>
+        <div class="chart-legend"><span><i class="legend-dot income-dot"></i>Income</span><span><i class="legend-dot expense-dot"></i>Expenses</span></div>
+        <div class="bar-chart">{% for r in trend %}<div class="bar-group"><div class="bars"><div class="bar income-bar" style="height: {{ (r.income / trend_max * 145) if trend_max else 0 }}px" title="Income ₹{{ '%.0f'|format(r.income) }}"></div><div class="bar expense-bar" style="height: {{ (r.expenses / trend_max * 145) if trend_max else 0 }}px" title="Expenses ₹{{ '%.0f'|format(r.expenses) }}"></div></div><span>{{ r.month[5:] }}</span></div>{% else %}<p class="empty-state">Add transactions to see your cash flow.</p>{% endfor %}</div>
+      </article>
+      <article class="panel category-panel"><div class="panel-heading"><div><div class="eyebrow">SPENDING BREAKDOWN</div><h2>Where it goes</h2></div><span class="panel-more">•••</span></div>
+        {% if categories %}<div class="category-list">{% set total_cat = categories|sum(attribute='total') %}{% for c in categories %}<div class="category-row"><div class="category-meta"><span>{{ c.category }}</span><strong>₹{{ '{:,.0f}'.format(c.total) }}</strong></div><div class="progress-track"><div class="progress-fill" style="width: {{ (c.total / total_cat * 100) if total_cat else 0 }}%"></div></div></div>{% endfor %}</div>{% else %}<p class="empty-state">No expense categories yet.</p>{% endif %}
+      </article>
+    </section>
+    <section class="content-grid lower-grid">
+      <article class="panel transactions-panel" id="transactions"><div class="panel-heading"><div><div class="eyebrow">ACTIVITY</div><h2>Recent transactions</h2></div><div class="heading-actions"><a class="text-button" href="{{ url_for('export_transactions', month=month) }}">↓ Export CSV</a><button class="text-button" onclick="document.getElementById('transaction-form').scrollIntoView({behavior:'smooth'})">＋ Add new</button></div></div>
+        {% if rows %}<div class="table-wrap"><table><thead><tr><th>TRANSACTION</th><th>CATEGORY</th><th>DATE</th><th>AMOUNT</th><th></th></tr></thead><tbody>{% for t in rows %}<tr><td><div class="transaction-name"><span class="transaction-symbol {{ t.kind }}">{{ '↗' if t.kind == 'income' else '↘' }}</span><strong>{{ t.title }}</strong></div></td><td><span class="category-tag">{{ t.category }}</span></td><td class="muted-cell">{{ t.txn_date }}</td><td class="amount {{ t.kind }}">{{ '+' if t.kind == 'income' else '−' }}₹{{ '{:,.2f}'.format(t.amount) }}</td><td><div class="row-actions"><a class="edit-btn" href="{{ url_for('edit_transaction', txn_id=t.id) }}" title="Edit transaction">↗</a><form method="post" action="{{ url_for('delete_transaction', txn_id=t.id) }}" onsubmit="return confirm('Delete this transaction?')"><input type="hidden" name="month" value="{{ month }}"><button class="delete-btn" title="Delete transaction">×</button></form></div></td></tr>{% endfor %}</tbody></table></div>{% else %}<p class="empty-state">No transactions for this month. Add your first one below.</p>{% endif %}
+      </article>
+      <article class="panel add-panel" id="transaction-form"><div class="eyebrow">QUICK ENTRY</div><h2>Add transaction</h2><form method="post" action="{{ url_for('add_transaction') }}" class="entry-form">
+        <input type="hidden" name="month" value="{{ month }}"><label>DESCRIPTION<input name="title" placeholder="e.g. Grocery shopping" required maxlength="80"></label>
+        <div class="form-row"><label>AMOUNT (₹)<input name="amount" type="number" min="0.01" step="0.01" placeholder="0.00" required></label><label>TYPE<select name="kind" id="kind"><option value="expense">Expense</option><option value="income">Income</option></select></label></div>
+        <div class="form-row"><label>CATEGORY<select name="category">{% for c in category_names %}<option>{{ c }}</option>{% endfor %}</select></label><label>DATE<input name="txn_date" type="date" value="{{ today }}" required></label></div>
+        <label>NOTE <span class="optional">OPTIONAL</span><input name="note" placeholder="Add a note..."></label><button class="primary-button" type="submit">Save transaction <span>↗</span></button>
+      </form></article>
+    </section>
+    <section class="guidance-card"><div class="guidance-icon">✳</div><div><div class="eyebrow">SMART MONEY NOTE</div><h2>A little insight for you</h2><p>{{ guidance }}</p><small>Guidance is based on the transactions entered for {{ month }}. It is educational, not professional financial advice.</small></div></section>
+    <footer>Built with care · Pennywise Finance Dashboard <span>Flask · Python · SQLite</span></footer>
+  </main>
+</div>
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+</body></html>
