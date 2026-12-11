@@ -64,6 +64,12 @@ python app.py
 
 Then visit `http://127.0.0.1:5000`.
 
+## Deploy on Render
+
+This repository includes a Render Blueprint in `render.yaml`. To deploy it, sign in to [Render](https://render.com), create a new Blueprint from this GitHub repository, and select the `main` branch. Render will install the dependencies, run the app with Gunicorn, generate a `SECRET_KEY`, and provide a public `onrender.com` URL after the first deployment finishes.
+
+The free web service uses an ephemeral filesystem, so SQLite transactions may reset when the service restarts or redeploys. The app also has no sign-in or per-user data isolation: treat the hosted version as a public demo and do not enter real or sensitive financial information.
+
 ## Project structure
 
 ```text
